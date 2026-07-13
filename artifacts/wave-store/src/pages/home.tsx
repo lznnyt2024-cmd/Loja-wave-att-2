@@ -1,12 +1,17 @@
 import { useListProducts } from "@workspace/api-client-react";
 import { formatPrice } from "@/lib/utils";
-import { Link, useLocation } from "wouter";
-import { Button } from "@/components/ui/button";
-import { ShoppingCart, Zap, Star, Gem, Package, Tag, ArrowRight } from "lucide-react";
-const heroBannerUrl = "/hero-banner.jpg";
+import { Link } from "wouter";
+import { ShoppingCart } from "lucide-react";
+import { PixIcon } from "@/components/ui/pix-icon";
+
+const CATEGORY_LABELS: Record<string, string> = {
+  VEICULO: "Veículos",
+  VIP: "VIP",
+  COIN: "Coins",
+  ITEM: "Itens",
+};
 
 export default function Home() {
-  const [location] = useLocation();
   const searchParams = new URLSearchParams(window.location.search);
   const categoryFilter = searchParams.get("category") || undefined;
 
@@ -14,129 +19,135 @@ export default function Home() {
     ? { category: categoryFilter as "VEICULO" | "VIP" | "COIN" | "ITEM" }
     : {};
 
-  const { data: products, isLoading } = useListProducts(
-    listParams,
-    { query: { queryKey: ["/api/products", listParams] } }
-  );
+  const { data: products, isLoading } = useListProducts(listParams, {
+    query: { queryKey: ["/api/products", listParams] },
+  });
 
-  const CategoryIcon = ({ category }: { category: string }) => {
-    switch (category) {
-      case "VEICULO": return <Zap className="w-4 h-4" />;
-      case "VIP": return <Star className="w-4 h-4" />;
-      case "COIN": return <Gem className="w-4 h-4" />;
-      default: return <Package className="w-4 h-4" />;
-    }
-  };
-
-  // Group products by category if no filter is applied
-  const categories = categoryFilter 
+  const categories = categoryFilter
     ? [categoryFilter]
     : ["VEICULO", "VIP", "COIN", "ITEM"];
 
   return (
     <div className="w-full min-h-screen bg-background">
-      {/* Main Content Area */}
-      <div className="container mx-auto px-4 py-8 lg:py-12">
+      <div className="container mx-auto px-4 py-10 lg:py-14">
         {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-              <div key={i} className="rounded-xl border border-border bg-card animate-pulse h-[400px]" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-border bg-card animate-pulse h-[360px]" />
             ))}
           </div>
         ) : products?.length === 0 ? (
-          <div className="text-center py-24 border border-border bg-card rounded-xl">
+          <div className="text-center py-24 border border-border bg-card rounded-2xl">
             <h3 className="font-display font-bold text-2xl uppercase mb-2">Nenhum item encontrado</h3>
-            <p className="font-mono text-sm text-muted-foreground mb-6">Tente limpar os filtros de categoria.</p>
-            <Button variant="outline" asChild>
-              <Link href="/">Limpar Filtros</Link>
-            </Button>
+            <p className="text-sm text-muted-foreground mb-6">Tente limpar os filtros.</p>
+            <Link href="/" className="inline-block px-6 py-2 border border-border rounded-full text-sm font-medium hover:border-primary/50 transition-colors">
+              Limpar filtros
+            </Link>
           </div>
         ) : (
-          <div className="space-y-20">
+          <div className="space-y-14">
             {categories.map((cat) => {
-              const catProducts = products?.filter(p => p.category === cat) || [];
+              const catProducts = products?.filter((p) => p.category === cat) || [];
               if (catProducts.length === 0) return null;
 
               return (
-                <div key={cat} className="space-y-6">
-                  {/* Category Header Badge */}
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary font-mono text-sm font-bold uppercase tracking-wider">
-                      <CategoryIcon category={cat} />
-                      {cat}
+                <section key={cat}>
+                  {/* Category label — outlined box like Hype RP */}
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="inline-block border-2 border-foreground/70 px-4 py-1.5 rounded-sm">
+                      <span className="font-display font-black text-sm uppercase tracking-[0.15em] text-foreground">
+                        {CATEGORY_LABELS[cat] ?? cat}
+                      </span>
                     </div>
-                    
                     {!categoryFilter && (
-                      <Link href={`/?category=${cat}`} className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-1">
-                        Ver todos <ArrowRight className="w-4 h-4" />
+                      <Link
+                        href={`/?category=${cat}`}
+                        className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors uppercase tracking-wide"
+                      >
+                        Ver todos →
                       </Link>
                     )}
                   </div>
 
-                  {/* Product Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
-                    {catProducts.map((product) => (
-                      <div 
-                        key={product.id} 
-                        className="group flex flex-col rounded-xl border border-border bg-card overflow-hidden transition-all duration-300 hover:border-primary/50 hover:shadow-[0_0_30px_-10px_hsl(var(--primary))]"
-                      >
-                        {/* Image Container */}
-                        <div className="aspect-[4/3] relative overflow-hidden bg-secondary/30 flex items-center justify-center p-4 sm:p-8">
-                          {product.imageUrl ? (
-                            <img 
-                              src={product.imageUrl} 
-                              alt={product.name} 
-                              className="w-full h-full object-contain drop-shadow-2xl transition-transform duration-500 group-hover:scale-110"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 sm:w-16 sm:h-16 text-muted-foreground/30">
-                              <CategoryIcon category={product.category} />
-                            </div>
-                          )}
-                          
-                          {/* Top right subtle badge (e.g. for highlights or just category icon) */}
-                          <div className="absolute top-2 right-2 sm:top-3 sm:right-3 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center text-muted-foreground group-hover:text-primary transition-colors">
-                            <CategoryIcon category={product.category} />
-                          </div>
-                        </div>
-                        
-                        {/* Content */}
-                        <div className="p-3 sm:p-5 flex flex-col flex-grow">
-                          <h3 className="font-display font-bold text-sm sm:text-lg uppercase tracking-tight mb-1 text-card-foreground line-clamp-1">
-                            {product.name}
-                          </h3>
-                          <p className="font-sans text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4 line-clamp-2 sm:min-h-[40px]">
-                            {product.description}
-                          </p>
-                          
-                          <div className="mt-auto">
-                            <div className="flex flex-col gap-1 mb-3 sm:mb-5">
-                              <div className="flex items-end gap-1.5 sm:gap-2 flex-wrap">
-                                <span className="font-mono font-bold text-lg sm:text-2xl text-card-foreground">
-                                  {formatPrice(product.priceCents)}
-                                </span>
-                                {/* Mock crossed out original price - typically you'd have this in data */}
-                                <span className="font-mono text-xs sm:text-sm text-muted-foreground line-through mb-0.5 sm:mb-1 opacity-50">
-                                  {formatPrice(Math.round(product.priceCents * 1.2))}
-                                </span>
+                  {/* Product grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+                    {catProducts.map((product) => {
+                      const originalCents = Math.round(product.priceCents * 1.25);
+                      const discountPct = Math.round(
+                        ((originalCents - product.priceCents) / originalCents) * 100,
+                      );
+
+                      return (
+                        <Link key={product.id} href={`/product/${product.id}`} className="block group">
+                          <div className="flex flex-col rounded-2xl border border-border bg-card overflow-hidden transition-all duration-300 hover:border-primary/40 hover:shadow-[0_0_24px_-6px_hsl(330,100%,50%,0.4)]">
+                            {/* Image */}
+                            <div className="relative aspect-square bg-secondary/30 overflow-hidden">
+                              {product.imageUrl ? (
+                                <img
+                                  src={product.imageUrl}
+                                  alt={product.name}
+                                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <ShoppingCart className="w-10 h-10 text-muted-foreground/30" />
+                                </div>
+                              )}
+
+                              {/* Discount badge */}
+                              {discountPct > 0 && (
+                                <div className="absolute top-2.5 left-2.5 bg-primary text-primary-foreground text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
+                                  {discountPct}% OFF
+                                </div>
+                              )}
+
+                              {/* Pix watermark */}
+                              <div className="absolute top-2.5 right-2.5 bg-background/70 backdrop-blur-sm rounded-full p-1">
+                                <PixIcon className="w-5 h-5" />
                               </div>
-                              <span className="font-sans text-[10px] sm:text-xs text-green-500/80 font-medium">
-                                Entrega imediata
-                              </span>
                             </div>
-                            
-                            <Link href={`/product/${product.id}`} className="block w-full">
-                              <Button className="w-full h-9 sm:h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold uppercase tracking-wider rounded-lg shadow-lg shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-1 sm:gap-2 group/btn text-[11px] sm:text-sm px-1 sm:px-2 tracking-tight sm:tracking-wider">
-                                <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover/btn:-translate-x-1 shrink-0" />
-                                <span className="whitespace-nowrap">Comprar</span>
-                              </Button>
-                            </Link>
+
+                            {/* Info */}
+                            <div className="p-3 sm:p-4 flex flex-col gap-3">
+                              <h3 className="font-display font-bold text-sm sm:text-base uppercase tracking-tight line-clamp-1 text-card-foreground">
+                                {product.name}
+                              </h3>
+
+                              {/* Price block */}
+                              <div>
+                                {/* Strikethrough original */}
+                                <div className="flex items-center gap-1.5 mb-0.5">
+                                  <span className="font-mono text-xs text-muted-foreground line-through opacity-60">
+                                    {formatPrice(originalCents)}
+                                  </span>
+                                </div>
+
+                                {/* Real price + pix icon */}
+                                <div className="flex items-center justify-between">
+                                  <span className="font-mono font-black text-lg sm:text-xl text-card-foreground">
+                                    {formatPrice(product.priceCents)}
+                                  </span>
+                                  <PixIcon className="w-5 h-5 opacity-80" />
+                                </div>
+
+                                {/* À vista no Pix */}
+                                <p className="text-[11px] text-green-400 font-medium mt-0.5">
+                                  À vista no Pix
+                                </p>
+                              </div>
+
+                              {/* CTA */}
+                              <button className="w-full flex items-center justify-center gap-2 bg-secondary/80 hover:bg-primary hover:text-primary-foreground border border-border hover:border-primary text-foreground font-bold uppercase tracking-wider text-xs rounded-lg h-9 sm:h-10 transition-all duration-200 active:scale-[0.98]">
+                                <ShoppingCart className="w-3.5 h-3.5" />
+                                Comprar agora
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      </div>
-                    ))}
+                        </Link>
+                      );
+                    })}
                   </div>
-                </div>
+                </section>
               );
             })}
           </div>
