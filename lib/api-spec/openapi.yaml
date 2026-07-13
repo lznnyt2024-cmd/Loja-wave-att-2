@@ -1,15 +1,20 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API specification for the Wave Roleplay store
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: products
+    description: Product catalog
+  - name: orders
+    description: Orders and checkout
+  - name: stats
+    description: Store analytics
 paths:
   /healthz:
     get:
@@ -24,6 +29,205 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List products
+      description: Lists store products. By default only active products are returned.
+      parameters:
+        - name: category
+          in: query
+          schema:
+            $ref: "#/components/schemas/ProductCategory"
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Product list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List orders
+      description: Lists all orders, most recent first. Used by the admin dashboard.
+      responses:
+        "200":
+          description: Order list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create an order and start checkout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created order with checkout URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Product not found
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get an order
+      description: Returns the order, refreshing its payment status from AbacatePay if still pending.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateOrder
+      tags: [orders]
+      summary: Update an order
+      description: Used by the admin dashboard to mark an order as delivered or cancelled.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderUpdate"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+
+  /stats/summary:
+    get:
+      operationId: getStoreSummary
+      tags: [stats]
+      summary: Store summary stats
+      description: Aggregate counts and revenue for the admin dashboard.
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +238,150 @@ components:
       required:
         - status
 
+    ProductCategory:
+      type: string
+      enum: [VEICULO, VIP, COIN, ITEM]
+
+    OrderStatus:
+      type: string
+      enum: [PENDING, PAID, CANCELLED, DELIVERED, EXPIRED]
+
+    Product:
+      type: object
+      required: [id, name, description, category, priceCents, imageUrl, active, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        priceCents:
+          type: integer
+          description: Price in BRL cents
+        imageUrl:
+          type: ["string", "null"]
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    ProductInput:
+      type: object
+      required: [name, description, category, priceCents]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        priceCents:
+          type: integer
+          minimum: 100
+        imageUrl:
+          type: ["string", "null"]
+        active:
+          type: boolean
+          default: true
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        priceCents:
+          type: integer
+          minimum: 100
+        imageUrl:
+          type: ["string", "null"]
+        active:
+          type: boolean
+
+    Order:
+      type: object
+      required: [id, productId, productName, priceCents, quantity, totalCents, customerName, customerContact, status, checkoutUrl, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        priceCents:
+          type: integer
+        quantity:
+          type: integer
+        totalCents:
+          type: integer
+        customerName:
+          type: string
+        customerContact:
+          type: string
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        checkoutUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrderInput:
+      type: object
+      required: [productId, quantity, customerName, customerContact]
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+        customerName:
+          type: string
+          minLength: 1
+        customerContact:
+          type: string
+          minLength: 1
+
+    OrderUpdate:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+
+    StoreSummary:
+      type: object
+      required: [productsCount, ordersCount, paidOrdersCount, pendingOrdersCount, revenuePaidCents, ordersByCategory]
+      properties:
+        productsCount:
+          type: integer
+        ordersCount:
+          type: integer
+        paidOrdersCount:
+          type: integer
+        pendingOrdersCount:
+          type: integer
+        revenuePaidCents:
+          type: integer
+        ordersByCategory:
+          type: array
+          items:
+            type: object
+            required: [category, count]
+            properties:
+              category:
+                $ref: "#/components/schemas/ProductCategory"
+              count:
+                type: integer
