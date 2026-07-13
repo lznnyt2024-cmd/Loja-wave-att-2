@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "QFSQSUOHvK9fksDkhzvWF"
+uri = "file://wave-roleplay-store.zip"
+type = "unspecified"
+title = "Wave Roleplay Store — Projeto Standalone"
