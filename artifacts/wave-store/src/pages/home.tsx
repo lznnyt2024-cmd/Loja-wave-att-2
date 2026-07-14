@@ -1,34 +1,30 @@
-import { useListProducts } from "@workspace/api-client-react";
+import { useListProducts, useListCategories } from "@workspace/api-client-react";
 import { formatPrice } from "@/lib/utils";
 import { Link } from "wouter";
 import { ShoppingCart } from "lucide-react";
 import { PixIcon } from "@/components/ui/pix-icon";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  VEICULO: "Veículos",
-  VIP: "VIP",
-  COIN: "Coins",
-  ITEM: "Itens",
-};
-
 export default function Home() {
   const searchParams = new URLSearchParams(window.location.search);
   const categoryFilter = searchParams.get("category") || undefined;
 
-  const listParams = categoryFilter
-    ? { category: categoryFilter as "VEICULO" | "VIP" | "COIN" | "ITEM" }
-    : {};
+  const { data: categories } = useListCategories(
+    {},
+    { query: { queryKey: ["/api/categories"] } },
+  );
 
-  const { data: products, isLoading } = useListProducts(listParams, {
-    query: { queryKey: ["/api/products", listParams] },
-  });
+  const { data: products, isLoading } = useListProducts(
+    categoryFilter ? { category: categoryFilter } : {},
+    { query: { queryKey: ["/api/products", categoryFilter] } },
+  );
 
-  const categories = categoryFilter
-    ? [categoryFilter]
-    : ["VEICULO", "VIP", "COIN", "ITEM"];
+  // Build category list: if filtering, just that one; otherwise all active categories
+  const categoryList = categoryFilter
+    ? (categories?.filter((c) => c.slug === categoryFilter) ?? [{ slug: categoryFilter, name: categoryFilter }])
+    : (categories ?? []);
 
   return (
-    <div className="w-full min-h-screen bg-background">
+    <div className="w-full min-h-screen bg-background" translate="no">
       <div className="container mx-auto px-4 py-10 lg:py-14">
         {isLoading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
@@ -46,22 +42,24 @@ export default function Home() {
           </div>
         ) : (
           <div className="space-y-14">
-            {categories.map((cat) => {
-              const catProducts = products?.filter((p) => p.category === cat) || [];
+            {categoryList.map((cat) => {
+              const slug = "slug" in cat ? cat.slug : cat;
+              const label = "name" in cat ? cat.name : cat;
+              const catProducts = products?.filter((p) => p.category === slug) ?? [];
               if (catProducts.length === 0) return null;
 
               return (
-                <section key={cat}>
-                  {/* Category label — outlined box like Hype RP */}
+                <section key={slug}>
+                  {/* Category label — outlined box style */}
                   <div className="flex items-center justify-between mb-6">
                     <div className="inline-block border-2 border-foreground/70 px-4 py-1.5 rounded-sm">
                       <span className="font-display font-black text-sm uppercase tracking-[0.15em] text-foreground">
-                        {CATEGORY_LABELS[cat] ?? cat}
+                        {label}
                       </span>
                     </div>
                     {!categoryFilter && (
                       <Link
-                        href={`/?category=${cat}`}
+                        href={`/?category=${slug}`}
                         className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors uppercase tracking-wide"
                       >
                         Ver todos →
@@ -79,7 +77,7 @@ export default function Home() {
 
                       return (
                         <Link key={product.id} href={`/product/${product.id}`} className="block group">
-                          <div className="flex flex-col rounded-2xl border border-border bg-card overflow-hidden transition-all duration-300 hover:border-primary/40 hover:shadow-[0_0_24px_-6px_hsl(330,100%,50%,0.4)]">
+                          <div className="flex flex-col rounded-2xl border border-border bg-card overflow-hidden transition-all duration-300 hover:border-primary/40 hover:shadow-[0_0_24px_-6px_hsl(217,100%,50%,0.35)]">
                             {/* Image */}
                             <div className="relative aspect-square bg-secondary/30 overflow-hidden">
                               {product.imageUrl ? (
@@ -93,15 +91,11 @@ export default function Home() {
                                   <ShoppingCart className="w-10 h-10 text-muted-foreground/30" />
                                 </div>
                               )}
-
-                              {/* Discount badge */}
                               {discountPct > 0 && (
                                 <div className="absolute top-2.5 left-2.5 bg-primary text-primary-foreground text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
                                   {discountPct}% OFF
                                 </div>
                               )}
-
-                              {/* Pix watermark */}
                               <div className="absolute top-2.5 right-2.5 bg-background/70 backdrop-blur-sm rounded-full p-1">
                                 <PixIcon className="w-5 h-5" />
                               </div>
@@ -109,34 +103,25 @@ export default function Home() {
 
                             {/* Info */}
                             <div className="p-3 sm:p-4 flex flex-col gap-3">
-                              <h3 className="font-display font-bold text-sm sm:text-base uppercase tracking-tight line-clamp-1 text-card-foreground">
+                              <h3 className="font-display font-bold text-sm sm:text-base uppercase tracking-tight line-clamp-1">
                                 {product.name}
                               </h3>
-
-                              {/* Price block */}
                               <div>
-                                {/* Strikethrough original */}
                                 <div className="flex items-center gap-1.5 mb-0.5">
                                   <span className="font-mono text-xs text-muted-foreground line-through opacity-60">
                                     {formatPrice(originalCents)}
                                   </span>
                                 </div>
-
-                                {/* Real price + pix icon */}
                                 <div className="flex items-center justify-between">
-                                  <span className="font-mono font-black text-lg sm:text-xl text-card-foreground">
+                                  <span className="font-mono font-black text-lg sm:text-xl">
                                     {formatPrice(product.priceCents)}
                                   </span>
                                   <PixIcon className="w-5 h-5 opacity-80" />
                                 </div>
-
-                                {/* À vista no Pix */}
                                 <p className="text-[11px] text-green-400 font-medium mt-0.5">
                                   À vista no Pix
                                 </p>
                               </div>
-
-                              {/* CTA */}
                               <button className="w-full flex items-center justify-center gap-2 bg-secondary/80 hover:bg-primary hover:text-primary-foreground border border-border hover:border-primary text-foreground font-bold uppercase tracking-wider text-xs rounded-lg h-9 sm:h-10 transition-all duration-200 active:scale-[0.98]">
                                 <ShoppingCart className="w-3.5 h-3.5" />
                                 Comprar agora

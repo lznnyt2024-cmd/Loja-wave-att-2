@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { ShoppingCart, Menu, X, Search, CheckCircle2, LogOut } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Show, useClerk, useUser } from "@clerk/react";
 import { useIsAdmin } from "@/App";
@@ -15,24 +15,6 @@ export function Navbar() {
   const { user } = useUser();
   const { isAdmin } = useIsAdmin();
 
-  // Hidden login trigger: click logo 7 times quickly
-  const clickCountRef = useRef(0);
-  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [, navigate] = useLocation();
-
-  function handleLogoClick() {
-    clickCountRef.current += 1;
-    if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
-    if (clickCountRef.current >= 7) {
-      clickCountRef.current = 0;
-      navigate("/sign-in");
-      return;
-    }
-    clickTimerRef.current = setTimeout(() => {
-      clickCountRef.current = 0;
-    }, 1500);
-  }
-
   const navLinks = [
     { href: "/", label: "Início" },
     { href: "/?category=VEICULO", label: "Veículos" },
@@ -41,7 +23,7 @@ export function Navbar() {
   ];
 
   return (
-    <div className="w-full flex flex-col">
+    <div className="w-full flex flex-col" translate="no">
       {/* Promo Banner */}
       <div className="w-full bg-primary py-2 px-4 text-center">
         <span className="text-primary-foreground font-sans text-xs font-bold uppercase tracking-widest">
@@ -58,13 +40,9 @@ export function Navbar() {
         <div className="container mx-auto px-4 lg:px-8">
           <div className="flex h-[68px] items-center justify-between gap-4 md:gap-8">
 
-            {/* Logo — click 7× quickly to access admin login */}
+            {/* Logo — plain link, no hidden triggers */}
             <div className="flex-shrink-0">
-              <button
-                onClick={handleLogoClick}
-                className="flex items-center gap-3 group focus:outline-none"
-                aria-label="Wave Roleplay"
-              >
+              <Link href="/" className="flex items-center gap-3 group focus:outline-none">
                 <img
                   src={`${basePath}/logo.svg`}
                   alt="Wave Roleplay"
@@ -72,12 +50,12 @@ export function Navbar() {
                   draggable={false}
                 />
                 <div className="flex items-center gap-1.5">
-                  <span className="notranslate font-display font-black text-xl md:text-2xl uppercase tracking-tighter" translate="no">
+                  <span className="font-display font-black text-xl md:text-2xl uppercase tracking-tighter">
                     Wave Roleplay
                   </span>
                   <CheckCircle2 className="w-4 h-4 text-primary fill-primary/20" />
                 </div>
-              </button>
+              </Link>
             </div>
 
             {/* Search — center */}
@@ -92,7 +70,7 @@ export function Navbar() {
 
             {/* Right actions */}
             <div className="flex items-center gap-2">
-              {/* Admin button — only for waveroleplay2026@gmail.com */}
+              {/* Admin button — ONLY for waveroleplay2026@gmail.com when signed in */}
               {isAdmin && (
                 <Link href="/admin" className="hidden sm:block">
                   <Button
@@ -105,11 +83,11 @@ export function Navbar() {
                 </Link>
               )}
 
-              {/* Sign-out for logged-in users (minimal, no sign-in button for buyers) */}
+              {/* Sign-out — minimal, only shown to signed-in users */}
               <Show when="signed-in">
                 <button
                   onClick={() => signOut({ redirectUrl: basePath || "/" })}
-                  title={`Sair (${user?.emailAddresses[0]?.emailAddress})`}
+                  title={user?.emailAddresses[0]?.emailAddress}
                   className="hidden sm:flex items-center justify-center w-9 h-9 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
@@ -125,7 +103,6 @@ export function Navbar() {
                 <ShoppingCart className="w-5 h-5" />
               </Button>
 
-              {/* Mobile menu toggle */}
               <button
                 onClick={() => setIsOpen(!isOpen)}
                 className="md:hidden inline-flex items-center justify-center p-2 rounded-md text-foreground hover:bg-secondary transition-colors"

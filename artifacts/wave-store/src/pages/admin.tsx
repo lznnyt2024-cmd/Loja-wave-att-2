@@ -1,14 +1,10 @@
-import { 
-  useListProducts, 
-  useListOrders, 
-  useGetStoreSummary,
-  useCreateProduct,
-  useUpdateProduct,
-  useDeleteProduct,
-  useUpdateOrder,
-  getListProductsQueryKey,
-  getListOrdersQueryKey,
-  getGetStoreSummaryQueryKey
+import {
+  useListProducts, useListOrders, useGetStoreSummary,
+  useCreateProduct, useUpdateProduct, useDeleteProduct, useUpdateOrder,
+  useListCategories, useCreateCategory, useUpdateCategory, useDeleteCategory,
+  useListCoupons, useCreateCoupon, useUpdateCoupon, useDeleteCoupon,
+  getListProductsQueryKey, getListOrdersQueryKey, getGetStoreSummaryQueryKey,
+  getListCategoriesQueryKey, getListCouponsQueryKey,
 } from "@workspace/api-client-react";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { useState } from "react";
@@ -16,448 +12,644 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { 
-  LayoutDashboard, 
-  Package, 
-  ShoppingCart, 
-  Plus, 
-  Edit2, 
-  Trash2, 
-  CheckCircle2, 
-  XCircle,
-  Loader2,
-  RefreshCw,
-  EyeOff,
-  Eye,
-  TrendingUp,
-  CreditCard,
-  Users,
-  Clock
+import {
+  LayoutDashboard, Package, ShoppingCart, Plus, Edit2, Trash2,
+  CheckCircle2, XCircle, Loader2, RefreshCw, EyeOff, Eye,
+  TrendingUp, CreditCard, Users, Clock, Tag, FolderOpen,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 
+type Tab = "dashboard" | "products" | "orders" | "categories" | "coupons";
+
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<"dashboard" | "products" | "orders">("dashboard");
-  
+  const [activeTab, setActiveTab] = useState<Tab>("dashboard");
+
+  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: "dashboard",  label: "Visão Geral",  icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: "products",   label: "Produtos",     icon: <Package className="w-4 h-4" /> },
+    { id: "categories", label: "Categorias",   icon: <FolderOpen className="w-4 h-4" /> },
+    { id: "orders",     label: "Pedidos",      icon: <ShoppingCart className="w-4 h-4" /> },
+    { id: "coupons",    label: "Cupons",       icon: <Tag className="w-4 h-4" /> },
+  ];
+
   return (
-    <div className="min-h-[calc(100vh-144px)] flex flex-col md:flex-row bg-background">
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-border bg-card/50 p-6 flex flex-col gap-2">
-        <div className="font-display font-bold text-lg uppercase tracking-widest mb-8 text-muted-foreground">
+    <div className="min-h-[calc(100vh-144px)] flex flex-col md:flex-row bg-background" translate="no">
+      <aside className="w-full md:w-60 border-b md:border-b-0 md:border-r border-border bg-card/50 p-5 flex flex-col gap-1.5">
+        <div className="font-display font-bold text-sm uppercase tracking-widest mb-6 text-muted-foreground px-2">
           Painel Admin
         </div>
-        
-        <button 
-          onClick={() => setActiveTab("dashboard")}
-          className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-colors ${activeTab === "dashboard" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
-        >
-          <LayoutDashboard className="w-4 h-4" /> Visão Geral
-        </button>
-        
-        <button 
-          onClick={() => setActiveTab("products")}
-          className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-colors ${activeTab === "products" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
-        >
-          <Package className="w-4 h-4" /> Produtos
-        </button>
-        
-        <button 
-          onClick={() => setActiveTab("orders")}
-          className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-colors ${activeTab === "orders" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
-        >
-          <ShoppingCart className="w-4 h-4" /> Pedidos
-        </button>
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
+              activeTab === t.id
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+            }`}
+          >
+            {t.icon} {t.label}
+          </button>
+        ))}
       </aside>
 
-      {/* Main Content */}
       <main className="flex-1 p-6 md:p-10 overflow-x-hidden">
-        {activeTab === "dashboard" && <DashboardTab />}
-        {activeTab === "products" && <ProductsTab />}
-        {activeTab === "orders" && <OrdersTab />}
+        {activeTab === "dashboard"  && <DashboardTab />}
+        {activeTab === "products"   && <ProductsTab />}
+        {activeTab === "categories" && <CategoriesTab />}
+        {activeTab === "orders"     && <OrdersTab />}
+        {activeTab === "coupons"    && <CouponsTab />}
       </main>
     </div>
   );
 }
 
+/* ─────────────────────────────── Dashboard ─────────────────────────────── */
 function DashboardTab() {
   const { data: summary, isLoading } = useGetStoreSummary();
   const queryClient = useQueryClient();
 
-  if (isLoading) return <div className="flex h-full items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  if (isLoading) return <Spinner />;
   if (!summary) return <div>Erro ao carregar resumo</div>;
 
+  const stats = [
+    { label: "Produtos ativos", value: summary.productsCount, icon: <Package className="w-5 h-5" />, color: "text-blue-400" },
+    { label: "Total de pedidos", value: summary.ordersCount, icon: <ShoppingCart className="w-5 h-5" />, color: "text-purple-400" },
+    { label: "Pedidos pagos", value: summary.paidOrdersCount, icon: <CheckCircle2 className="w-5 h-5" />, color: "text-green-400" },
+    { label: "Pedidos pendentes", value: summary.pendingOrdersCount, icon: <Clock className="w-5 h-5" />, color: "text-yellow-400" },
+    { label: "Receita total", value: formatPrice(summary.revenuePaidCents), icon: <CreditCard className="w-5 h-5" />, color: "text-primary" },
+  ];
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="space-y-8">
       <div className="flex justify-between items-center">
         <div>
           <h2 className="font-display font-bold text-3xl uppercase tracking-tight">Dashboard</h2>
-          <p className="text-sm text-muted-foreground mt-1">Visão geral do desempenho da loja</p>
+          <p className="text-sm text-muted-foreground mt-1">Visão geral da loja</p>
         </div>
         <Button size="icon" variant="outline" className="rounded-full" onClick={() => queryClient.invalidateQueries({ queryKey: getGetStoreSummaryQueryKey() })}>
           <RefreshCw className="w-4 h-4" />
         </Button>
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-        <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-          <div className="flex justify-between items-start mb-4">
-            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5 text-primary" />
-            </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        {stats.map((s) => (
+          <div key={s.label} className="bg-card border border-border rounded-xl p-5">
+            <div className={`mb-3 ${s.color}`}>{s.icon}</div>
+            <div className="font-mono font-black text-2xl text-foreground">{s.value}</div>
+            <div className="text-xs text-muted-foreground mt-1">{s.label}</div>
           </div>
-          <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider mb-1">Receita Total</p>
-          <p className="font-mono font-bold text-3xl text-foreground">{formatPrice(summary.revenuePaidCents)}</p>
-        </div>
-        
-        <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-          <div className="flex justify-between items-start mb-4">
-            <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
-              <ShoppingCart className="w-5 h-5 text-muted-foreground" />
-            </div>
-          </div>
-          <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider mb-1">Total Pedidos</p>
-          <p className="font-mono font-bold text-3xl text-foreground">{summary.ordersCount}</p>
-        </div>
-        
-        <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-          <div className="flex justify-between items-start mb-4">
-            <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
-              <CreditCard className="w-5 h-5 text-green-500" />
-            </div>
-          </div>
-          <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider mb-1">Pedidos Pagos</p>
-          <p className="font-mono font-bold text-3xl text-green-500">{summary.paidOrdersCount}</p>
-        </div>
-        
-        <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-          <div className="flex justify-between items-start mb-4">
-            <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center">
-              <Package className="w-5 h-5 text-blue-500" />
-            </div>
-          </div>
-          <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider mb-1">Produtos Ativos</p>
-          <p className="font-mono font-bold text-3xl text-blue-500">{summary.productsCount}</p>
-        </div>
-      </div>
-
-      <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-        <h3 className="font-sans font-bold text-sm uppercase tracking-widest text-muted-foreground mb-6">Vendas por Categoria</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {summary.ordersByCategory.map(cat => (
-            <div key={cat.category} className="bg-secondary/50 rounded-xl p-5 border border-border/50">
-              <p className="font-mono text-xs text-muted-foreground uppercase mb-2">{cat.category}</p>
-              <p className="font-mono font-bold text-2xl">{cat.count}</p>
-            </div>
-          ))}
-          {summary.ordersByCategory.length === 0 && (
-            <p className="col-span-full text-sm text-muted-foreground py-4">Nenhum dado disponível no momento.</p>
-          )}
-        </div>
+        ))}
       </div>
     </div>
   );
 }
 
+/* ─────────────────────────────── Products ──────────────────────────────── */
 function ProductsTab() {
-  const { data: products, isLoading } = useListProducts({ includeInactive: true });
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<any>(null);
-  
-  const createMutation = useCreateProduct();
-  const updateMutation = useUpdateProduct();
-  const deleteMutation = useDeleteProduct();
+  const { data: products, isLoading } = useListProducts(
+    { includeInactive: true },
+    { query: { queryKey: getListProductsQueryKey({ includeInactive: true }) } },
+  );
+  const { data: categories } = useListCategories(
+    { includeInactive: true },
+    { query: { queryKey: getListCategoriesQueryKey({ includeInactive: true }) } },
+  );
+  const createProduct = useCreateProduct();
+  const updateProduct = useUpdateProduct();
+  const deleteProduct = useDeleteProduct();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [form, setForm] = useState({ name: "", description: "", category: "", priceCents: "", imageUrl: "", active: true });
+
+  function openCreate() {
+    setEditing(null);
+    setForm({ name: "", description: "", category: categories?.[0]?.slug ?? "", priceCents: "", imageUrl: "", active: true });
+    setDialogOpen(true);
+  }
+  function openEdit(p: any) {
+    setEditing(p);
+    setForm({ name: p.name, description: p.description, category: p.category, priceCents: String(p.priceCents), imageUrl: p.imageUrl ?? "", active: p.active });
+    setDialogOpen(true);
+  }
+
+  function handleSave() {
     const data = {
-      name: formData.get("name") as string,
-      description: formData.get("description") as string,
-      category: formData.get("category") as any,
-      priceCents: Math.round(parseFloat(formData.get("price") as string) * 100),
-      imageUrl: (formData.get("imageUrl") as string) || null,
-      active: formData.get("active") === "true"
+      name: form.name,
+      description: form.description,
+      category: form.category,
+      priceCents: parseInt(form.priceCents, 10),
+      imageUrl: form.imageUrl || null,
+      active: form.active,
     };
-
-    if (editingProduct) {
-      updateMutation.mutate({ id: editingProduct.id, data }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-          setEditingProduct(null);
-          toast({ title: "Produto atualizado" });
-        }
-      });
-    } else {
-      createMutation.mutate({ data }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-          setIsCreateOpen(false);
-          toast({ title: "Produto criado" });
-        }
-      });
-    }
-  };
-
-  const handleDelete = (id: number) => {
-    if (confirm("Tem certeza que deseja deletar este produto?")) {
-      deleteMutation.mutate({ id }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-          toast({ title: "Produto deletado" });
-        }
-      });
-    }
-  };
-
-  const handleToggleActive = (product: any) => {
-    updateMutation.mutate({ id: product.id, data: { active: !product.active } }, {
+    const cb = {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-      }
-    });
-  };
+        setDialogOpen(false);
+        toast({ title: editing ? "Produto atualizado" : "Produto criado" });
+      },
+      onError: () => toast({ variant: "destructive", title: "Erro ao salvar produto" }),
+    };
+    if (editing) updateProduct.mutate({ id: editing.id, data }, cb);
+    else createProduct.mutate({ data }, cb);
+  }
 
-  if (isLoading) return <div className="flex h-full items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
-
-  const ProductForm = ({ defaultValues, onCancel }: { defaultValues?: any, onCancel: () => void }) => (
-    <form onSubmit={handleSave} className="space-y-5 mt-4">
-      <div>
-        <label className="text-xs text-muted-foreground uppercase font-mono mb-1.5 block">Nome</label>
-        <Input name="name" defaultValue={defaultValues?.name} required className="h-10 bg-secondary/50 border-border" />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="text-xs text-muted-foreground uppercase font-mono mb-1.5 block">Categoria</label>
-          <select name="category" defaultValue={defaultValues?.category || "VEICULO"} className="flex h-10 w-full rounded-md border border-border bg-secondary/50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50">
-            <option value="VEICULO">VEICULO</option>
-            <option value="VIP">VIP</option>
-            <option value="COIN">COIN</option>
-            <option value="ITEM">ITEM</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-xs text-muted-foreground uppercase font-mono mb-1.5 block">Preço (R$)</label>
-          <Input name="price" type="number" step="0.01" min="1.00" defaultValue={defaultValues ? (defaultValues.priceCents / 100).toFixed(2) : ""} required className="h-10 bg-secondary/50 border-border" />
-        </div>
-      </div>
-      <div>
-        <label className="text-xs text-muted-foreground uppercase font-mono mb-1.5 block">Descrição</label>
-        <Textarea name="description" defaultValue={defaultValues?.description} required className="min-h-[100px] bg-secondary/50 border-border" />
-      </div>
-      <div>
-        <label className="text-xs text-muted-foreground uppercase font-mono mb-1.5 block">URL Imagem (opcional)</label>
-        <Input name="imageUrl" defaultValue={defaultValues?.imageUrl || ""} className="h-10 bg-secondary/50 border-border" />
-      </div>
-      <div className="flex items-center gap-2 bg-secondary/30 p-3 rounded-lg border border-border/50">
-        <input type="checkbox" name="active" value="true" defaultChecked={defaultValues ? defaultValues.active : true} className="w-4 h-4 rounded border-border text-primary focus:ring-primary" />
-        <label className="text-sm font-medium">Produto visível na loja</label>
-      </div>
-      <div className="flex gap-3 pt-4">
-        <Button type="button" variant="outline" onClick={onCancel} className="flex-1">Cancelar</Button>
-        <Button type="submit" className="flex-1 bg-primary text-primary-foreground" disabled={createMutation.isPending || updateMutation.isPending}>Salvar Produto</Button>
-      </div>
-    </form>
-  );
+  if (isLoading) return <Spinner />;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <div>
-          <h2 className="font-display font-bold text-3xl uppercase tracking-tight">Catálogo</h2>
-          <p className="text-sm text-muted-foreground mt-1">Gerencie os produtos da loja</p>
-        </div>
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2 bg-primary text-primary-foreground rounded-full px-5"><Plus className="w-4 h-4" /> Novo Produto</Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[500px] border-border bg-card p-6">
-            <DialogHeader>
-              <DialogTitle className="font-display font-bold text-xl uppercase tracking-tight">Adicionar Produto</DialogTitle>
-            </DialogHeader>
-            <ProductForm onCancel={() => setIsCreateOpen(false)} />
-          </DialogContent>
-        </Dialog>
+        <h2 className="font-display font-bold text-3xl uppercase tracking-tight">Produtos</h2>
+        <Button onClick={openCreate} className="gap-2"><Plus className="w-4 h-4" /> Novo produto</Button>
       </div>
 
-      {editingProduct && (
-        <Dialog open={!!editingProduct} onOpenChange={(o) => !o && setEditingProduct(null)}>
-          <DialogContent className="sm:max-w-[500px] border-border bg-card p-6">
-            <DialogHeader>
-              <DialogTitle className="font-display font-bold text-xl uppercase tracking-tight">Editar Produto</DialogTitle>
-            </DialogHeader>
-            <ProductForm defaultValues={editingProduct} onCancel={() => setEditingProduct(null)} />
-          </DialogContent>
-        </Dialog>
-      )}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="bg-card border-border max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Editar Produto" : "Novo Produto"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 mt-2">
+            <div>
+              <label className="text-sm text-muted-foreground">Nome</label>
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bg-secondary/50 mt-1" />
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground">Descrição</label>
+              <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="bg-secondary/50 mt-1 resize-none" rows={3} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm text-muted-foreground">Categoria</label>
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="w-full mt-1 h-10 rounded-md bg-secondary/50 border border-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                >
+                  {categories?.map((c) => (
+                    <option key={c.slug} value={c.slug}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm text-muted-foreground">Preço (em centavos)</label>
+                <Input type="number" value={form.priceCents} onChange={(e) => setForm({ ...form, priceCents: e.target.value })} className="bg-secondary/50 mt-1" placeholder="Ex: 4990" />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground">URL da imagem</label>
+              <Input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} className="bg-secondary/50 mt-1" placeholder="https://..." />
+            </div>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} className="accent-primary" />
+              Produto ativo
+            </label>
+            <Button className="w-full mt-2" onClick={handleSave} disabled={createProduct.isPending || updateProduct.isPending}>
+              {(createProduct.isPending || updateProduct.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : "Salvar"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-border bg-secondary/30">
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold">Produto</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold">Categoria</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold">Preço</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold text-center">Status</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/50">
-              {products?.map(product => (
-                <tr key={product.id} className="hover:bg-secondary/20 transition-colors group">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-md bg-secondary flex items-center justify-center overflow-hidden flex-shrink-0">
-                        {product.imageUrl ? <img src={product.imageUrl} className="w-full h-full object-cover" /> : <Package className="w-5 h-5 text-muted-foreground" />}
-                      </div>
-                      <div>
-                        <div className="font-bold text-foreground line-clamp-1">{product.name}</div>
-                        <div className="text-xs text-muted-foreground font-mono">ID: {product.id}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="inline-flex items-center px-2 py-1 rounded bg-secondary text-xs font-mono font-medium text-muted-foreground">
-                      {product.category}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 font-mono font-medium text-foreground">{formatPrice(product.priceCents)}</td>
-                  <td className="px-6 py-4 text-center">
-                    <button 
-                      onClick={() => handleToggleActive(product)}
-                      className={`inline-flex items-center justify-center p-1.5 rounded-md transition-colors ${product.active ? 'text-primary bg-primary/10 hover:bg-primary/20' : 'text-muted-foreground bg-secondary hover:bg-secondary/80'}`}
-                      title={product.active ? "Ocultar da loja" : "Mostrar na loja"}
-                    >
-                      {product.active ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                    </button>
-                  </td>
-                  <td className="px-6 py-4 text-right space-x-2">
-                    <Button size="icon" variant="ghost" className="w-8 h-8 text-muted-foreground hover:text-foreground" onClick={() => setEditingProduct(product)}>
-                      <Edit2 className="w-4 h-4" />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="w-8 h-8 text-muted-foreground hover:text-destructive" onClick={() => handleDelete(product.id)}>
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </td>
-                </tr>
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="border-b border-border bg-secondary/30">
+            <tr>
+              {["Produto", "Categoria", "Preço", "Status", ""].map((h) => (
+                <th key={h} className="px-5 py-3 text-left font-mono text-xs text-muted-foreground uppercase tracking-wider">{h}</th>
               ))}
-              {products?.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-sm">Nenhum produto cadastrado ainda.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/50">
+            {products?.map((p) => (
+              <tr key={p.id} className="hover:bg-secondary/20 transition-colors">
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    {p.imageUrl && <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />}
+                    <div>
+                      <div className="font-medium">{p.name}</div>
+                      <div className="text-xs text-muted-foreground line-clamp-1">{p.description}</div>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-5 py-3">
+                  <span className="font-mono text-xs bg-secondary px-2 py-0.5 rounded">{p.category}</span>
+                </td>
+                <td className="px-5 py-3 font-mono font-bold">{formatPrice(p.priceCents)}</td>
+                <td className="px-5 py-3">
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${p.active ? "bg-green-500/10 text-green-400" : "bg-secondary text-muted-foreground"}`}>
+                    {p.active ? "Ativo" : "Inativo"}
+                  </span>
+                </td>
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-1 justify-end">
+                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(p)}><Edit2 className="w-3.5 h-3.5" /></Button>
+                    <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => {
+                      if (confirm("Excluir produto?")) deleteProduct.mutate({ id: p.id }, {
+                        onSuccess: () => queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() }),
+                      });
+                    }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
+}
+
+/* ─────────────────────────────── Categories ─────────────────────────────── */
+function CategoriesTab() {
+  const { data: categories, isLoading } = useListCategories(
+    { includeInactive: true },
+    { query: { queryKey: getListCategoriesQueryKey({ includeInactive: true }) } },
+  );
+  const createCategory = useCreateCategory();
+  const updateCategory = useUpdateCategory();
+  const deleteCategory = useDeleteCategory();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [form, setForm] = useState({ name: "", slug: "", sortOrder: "0", active: true });
+
+  function openCreate() {
+    setEditing(null);
+    setForm({ name: "", slug: "", sortOrder: String((categories?.length ?? 0) * 10), active: true });
+    setDialogOpen(true);
+  }
+  function openEdit(c: any) {
+    setEditing(c);
+    setForm({ name: c.name, slug: c.slug, sortOrder: String(c.sortOrder), active: c.active });
+    setDialogOpen(true);
+  }
+  function autoSlug(name: string) {
+    return name.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "_").replace(/[^A-Z0-9_]/g, "");
+  }
+
+  function handleSave() {
+    const data = { name: form.name, slug: form.slug, sortOrder: parseInt(form.sortOrder, 10), active: form.active };
+    const cb = {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() });
+        setDialogOpen(false);
+        toast({ title: editing ? "Categoria atualizada" : "Categoria criada" });
+      },
+      onError: () => toast({ variant: "destructive", title: "Erro ao salvar categoria" }),
+    };
+    if (editing) updateCategory.mutate({ id: editing.id, data }, cb);
+    else createCategory.mutate({ data }, cb);
+  }
+
+  if (isLoading) return <Spinner />;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="font-display font-bold text-3xl uppercase tracking-tight">Categorias</h2>
+        <Button onClick={openCreate} className="gap-2"><Plus className="w-4 h-4" /> Nova categoria</Button>
+      </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="bg-card border-border max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Editar Categoria" : "Nova Categoria"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 mt-2">
+            <div>
+              <label className="text-sm text-muted-foreground">Nome exibido</label>
+              <Input
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value, slug: editing ? form.slug : autoSlug(e.target.value) })}
+                className="bg-secondary/50 mt-1"
+                placeholder="Ex: Veículos"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground">Slug (identificador único)</label>
+              <Input
+                value={form.slug}
+                onChange={(e) => setForm({ ...form, slug: e.target.value.toUpperCase().replace(/\s/g, "_") })}
+                className="bg-secondary/50 mt-1 font-mono"
+                placeholder="VEICULO"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Use somente letras maiúsculas, números e _ (sem espaços).</p>
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground">Ordem de exibição</label>
+              <Input type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} className="bg-secondary/50 mt-1" />
+            </div>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} className="accent-primary" />
+              Categoria ativa
+            </label>
+            <Button className="w-full mt-2" onClick={handleSave} disabled={createCategory.isPending || updateCategory.isPending}>
+              {(createCategory.isPending || updateCategory.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : "Salvar"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="border-b border-border bg-secondary/30">
+            <tr>
+              {["Nome", "Slug", "Ordem", "Status", ""].map((h) => (
+                <th key={h} className="px-5 py-3 text-left font-mono text-xs text-muted-foreground uppercase tracking-wider">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/50">
+            {categories?.map((c) => (
+              <tr key={c.id} className="hover:bg-secondary/20 transition-colors">
+                <td className="px-5 py-3 font-medium">{c.name}</td>
+                <td className="px-5 py-3"><span className="font-mono text-xs bg-secondary px-2 py-0.5 rounded">{c.slug}</span></td>
+                <td className="px-5 py-3 font-mono text-muted-foreground">{c.sortOrder}</td>
+                <td className="px-5 py-3">
+                  <button
+                    onClick={() => updateCategory.mutate({ id: c.id, data: { active: !c.active } }, {
+                      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() }),
+                    })}
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full transition-colors cursor-pointer ${c.active ? "bg-green-500/10 text-green-400 hover:bg-green-500/20" : "bg-secondary text-muted-foreground hover:bg-secondary/80"}`}
+                  >
+                    {c.active ? "Ativa" : "Inativa"}
+                  </button>
+                </td>
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-1 justify-end">
+                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(c)}><Edit2 className="w-3.5 h-3.5" /></Button>
+                    <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => {
+                      if (confirm(`Excluir a categoria "${c.name}"?`)) deleteCategory.mutate({ id: c.id }, {
+                        onSuccess: () => queryClient.invalidateQueries({ queryKey: getListCategoriesQueryKey() }),
+                        onError: () => toast({ variant: "destructive", title: "Erro ao excluir", description: "Verifique se não há produtos nesta categoria." }),
+                      });
+                    }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {categories?.length === 0 && (
+              <tr><td colSpan={5} className="px-5 py-10 text-center text-muted-foreground text-sm">Nenhuma categoria criada.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────── Orders ────────────────────────────────── */
+function getStatusBadge(status: string) {
+  const map: Record<string, { label: string; cls: string }> = {
+    PENDING:   { label: "Pendente",  cls: "bg-yellow-500/10 text-yellow-400" },
+    PAID:      { label: "Pago",      cls: "bg-green-500/10 text-green-400" },
+    DELIVERED: { label: "Entregue",  cls: "bg-blue-500/10 text-blue-400" },
+    CANCELLED: { label: "Cancelado", cls: "bg-destructive/10 text-destructive" },
+    EXPIRED:   { label: "Expirado",  cls: "bg-secondary text-muted-foreground" },
+  };
+  const s = map[status] ?? { label: status, cls: "bg-secondary text-muted-foreground" };
+  return <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${s.cls}`}>{s.label}</span>;
 }
 
 function OrdersTab() {
-  const { data: orders, isLoading } = useListOrders();
+  const { data: orders, isLoading } = useListOrders({ query: { queryKey: getListOrdersQueryKey() } });
   const updateOrder = useUpdateOrder();
   const queryClient = useQueryClient();
-  const { toast } = useToast();
 
-  const handleUpdateStatus = (id: number, status: any) => {
-    updateOrder.mutate({ id, data: { status } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
-        toast({ title: `Status atualizado para ${status}` });
-      }
+  function handleUpdateStatus(id: number, status: string) {
+    updateOrder.mutate({ id, data: { status: status as any } }, {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() }),
     });
-  };
+  }
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'PENDING': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-yellow-500/10 text-yellow-500 border border-yellow-500/20"><Clock className="w-3 h-3" /> PENDENTE</span>;
-      case 'PAID': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-primary/10 text-primary border border-primary/20"><CheckCircle2 className="w-3 h-3" /> PAGO</span>;
-      case 'DELIVERED': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-green-500/10 text-green-500 border border-green-500/20"><CheckCircle2 className="w-3 h-3" /> ENTREGUE</span>;
-      case 'CANCELLED': 
-      case 'EXPIRED': return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-destructive/10 text-destructive border border-destructive/20"><XCircle className="w-3 h-3" /> CANCELADO</span>;
-      default: return <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-secondary text-muted-foreground border border-border">{status}</span>;
-    }
-  };
-
-  if (isLoading) return <div className="flex h-full items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  if (isLoading) return <Spinner />;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <div>
-          <h2 className="font-display font-bold text-3xl uppercase tracking-tight">Pedidos</h2>
-          <p className="text-sm text-muted-foreground mt-1">Acompanhe e gerencie as compras</p>
-        </div>
+        <h2 className="font-display font-bold text-3xl uppercase tracking-tight">Pedidos</h2>
         <Button size="icon" variant="outline" className="rounded-full" onClick={() => queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() })}>
           <RefreshCw className="w-4 h-4" />
         </Button>
       </div>
-
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-border bg-secondary/30">
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold">Pedido</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold">Cliente</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold">Produto</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold">Status</th>
-                <th className="px-6 py-4 font-mono text-xs text-muted-foreground uppercase tracking-wider font-bold text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/50">
-              {orders?.map(order => (
-                <tr key={order.id} className="hover:bg-secondary/20 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="font-mono font-bold text-foreground">#{order.id}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{formatDate(order.createdAt)}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="font-medium text-foreground">{order.customerName}</div>
-                    <div className="text-xs font-mono text-muted-foreground mt-1 bg-secondary/50 inline-block px-1.5 rounded">{order.customerContact}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="font-medium text-foreground max-w-[200px] truncate" title={order.productName}>{order.productName}</div>
-                    <div className="text-xs text-muted-foreground font-mono mt-1">{order.quantity}x — {formatPrice(order.totalCents)}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    {getStatusBadge(order.status)}
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex justify-end items-center gap-2">
-                      {order.status === 'PAID' && (
-                        <Button size="sm" variant="outline" className="h-8 border-green-500 text-green-500 hover:bg-green-500 hover:text-white text-xs" onClick={() => handleUpdateStatus(order.id, 'DELIVERED')} title="Marcar como Entregue">
-                          <CheckCircle2 className="w-3 h-3 mr-1.5" /> Entregar
-                        </Button>
-                      )}
-                      {(order.status === 'PENDING' || order.status === 'PAID') && (
-                        <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => { if(confirm('Cancelar pedido?')) handleUpdateStatus(order.id, 'CANCELLED') }} title="Cancelar Pedido">
-                          <XCircle className="w-4 h-4" />
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
+      <div className="bg-card border border-border rounded-xl overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="border-b border-border bg-secondary/30">
+            <tr>
+              {["#", "Cliente", "Produto", "Discord / ID", "Status", "Total", ""].map((h) => (
+                <th key={h} className="px-4 py-3 text-left font-mono text-xs text-muted-foreground uppercase tracking-wider whitespace-nowrap">{h}</th>
               ))}
-              {orders?.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-sm">Nenhum pedido encontrado.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/50">
+            {orders?.map((o) => (
+              <tr key={o.id} className="hover:bg-secondary/20 transition-colors">
+                <td className="px-4 py-3">
+                  <div className="font-mono font-bold text-xs">#{o.id}</div>
+                  <div className="text-xs text-muted-foreground">{formatDate(o.createdAt)}</div>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="font-medium">{o.customerName}</div>
+                  {o.customerEmail && <div className="text-xs text-muted-foreground">{o.customerEmail}</div>}
+                </td>
+                <td className="px-4 py-3 max-w-[160px]">
+                  <div className="truncate font-medium">{o.productName}</div>
+                  <div className="text-xs text-muted-foreground font-mono">{o.quantity}x</div>
+                </td>
+                <td className="px-4 py-3">
+                  {o.discordUsername && <div className="text-xs font-mono bg-secondary/50 px-1.5 py-0.5 rounded mb-1 w-fit">{o.discordUsername}</div>}
+                  {o.cityId && <div className="text-xs text-muted-foreground">ID: {o.cityId}</div>}
+                </td>
+                <td className="px-4 py-3">{getStatusBadge(o.status)}</td>
+                <td className="px-4 py-3 font-mono font-bold text-primary">{formatPrice(o.totalCents)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1 justify-end">
+                    {o.status === "PAID" && (
+                      <Button size="sm" variant="outline" className="h-7 border-green-500 text-green-500 hover:bg-green-500 hover:text-white text-xs px-2" onClick={() => handleUpdateStatus(o.id, "DELIVERED")}>
+                        <CheckCircle2 className="w-3 h-3 mr-1" /> Entregar
+                      </Button>
+                    )}
+                    {(o.status === "PENDING" || o.status === "PAID") && (
+                      <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => { if (confirm("Cancelar pedido?")) handleUpdateStatus(o.id, "CANCELLED"); }}>
+                        <XCircle className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {orders?.length === 0 && (
+              <tr><td colSpan={7} className="px-5 py-12 text-center text-muted-foreground text-sm">Nenhum pedido encontrado.</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────── Coupons ───────────────────────────────── */
+function CouponsTab() {
+  const { data: coupons, isLoading } = useListCoupons({ query: { queryKey: getListCouponsQueryKey() } });
+  const createCoupon = useCreateCoupon();
+  const updateCoupon = useUpdateCoupon();
+  const deleteCoupon = useDeleteCoupon();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState({
+    code: "", discountType: "PERCENT" as "PERCENT" | "FIXED",
+    discountValue: "", maxUses: "0", active: true, expiresAt: "",
+  });
+
+  function openCreate() {
+    setForm({ code: "", discountType: "PERCENT", discountValue: "", maxUses: "0", active: true, expiresAt: "" });
+    setDialogOpen(true);
+  }
+
+  function handleSave() {
+    createCoupon.mutate({
+      data: {
+        code: form.code.toUpperCase(),
+        discountType: form.discountType,
+        discountValue: parseInt(form.discountValue, 10),
+        maxUses: parseInt(form.maxUses, 10) || 0,
+        active: form.active,
+        expiresAt: form.expiresAt ? new Date(form.expiresAt) : null,
+      },
+    }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListCouponsQueryKey() });
+        setDialogOpen(false);
+        toast({ title: "Cupom criado com sucesso!" });
+      },
+      onError: () => toast({ variant: "destructive", title: "Erro ao criar cupom", description: "Verifique se o código já não existe." }),
+    });
+  }
+
+  if (isLoading) return <Spinner />;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="font-display font-bold text-3xl uppercase tracking-tight">Cupons</h2>
+        <Button onClick={openCreate} className="gap-2"><Plus className="w-4 h-4" /> Novo cupom</Button>
+      </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="bg-card border-border max-w-md">
+          <DialogHeader><DialogTitle>Novo Cupom</DialogTitle></DialogHeader>
+          <div className="space-y-3 mt-2">
+            <div>
+              <label className="text-sm text-muted-foreground">Código do cupom</label>
+              <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="bg-secondary/50 mt-1 font-mono tracking-widest" placeholder="WAVE70" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm text-muted-foreground">Tipo de desconto</label>
+                <select
+                  value={form.discountType}
+                  onChange={(e) => setForm({ ...form, discountType: e.target.value as any })}
+                  className="w-full mt-1 h-10 rounded-md bg-secondary/50 border border-border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                >
+                  <option value="PERCENT">Porcentagem (%)</option>
+                  <option value="FIXED">Valor fixo (R$)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-sm text-muted-foreground">
+                  {form.discountType === "PERCENT" ? "Desconto (%)" : "Desconto (centavos)"}
+                </label>
+                <Input type="number" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })} className="bg-secondary/50 mt-1" placeholder={form.discountType === "PERCENT" ? "Ex: 70" : "Ex: 5000"} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm text-muted-foreground">Máximo de usos (0 = ilimitado)</label>
+                <Input type="number" value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} className="bg-secondary/50 mt-1" />
+              </div>
+              <div>
+                <label className="text-sm text-muted-foreground">Expiração (opcional)</label>
+                <Input type="datetime-local" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} className="bg-secondary/50 mt-1" />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} className="accent-primary" />
+              Cupom ativo
+            </label>
+            <Button className="w-full mt-2" onClick={handleSave} disabled={createCoupon.isPending}>
+              {createCoupon.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Criar cupom"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="border-b border-border bg-secondary/30">
+            <tr>
+              {["Código", "Desconto", "Usos", "Expiração", "Status", ""].map((h) => (
+                <th key={h} className="px-5 py-3 text-left font-mono text-xs text-muted-foreground uppercase tracking-wider">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/50">
+            {coupons?.map((c) => (
+              <tr key={c.id} className="hover:bg-secondary/20 transition-colors">
+                <td className="px-5 py-3 font-mono font-bold tracking-wider">{c.code}</td>
+                <td className="px-5 py-3">
+                  {c.discountType === "PERCENT"
+                    ? <span className="text-primary font-bold">{c.discountValue}% OFF</span>
+                    : <span className="text-primary font-bold">- {formatPrice(c.discountValue)}</span>}
+                </td>
+                <td className="px-5 py-3 font-mono text-muted-foreground">
+                  {c.currentUses}
+                  {c.maxUses > 0 ? ` / ${c.maxUses}` : " / ∞"}
+                </td>
+                <td className="px-5 py-3 text-xs text-muted-foreground">
+                  {c.expiresAt ? formatDate(c.expiresAt) : "—"}
+                </td>
+                <td className="px-5 py-3">
+                  <button
+                    onClick={() => updateCoupon.mutate({ id: c.id, data: { active: !c.active } }, {
+                      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListCouponsQueryKey() }),
+                    })}
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full cursor-pointer transition-colors ${c.active ? "bg-green-500/10 text-green-400 hover:bg-green-500/20" : "bg-secondary text-muted-foreground hover:bg-secondary/80"}`}
+                  >
+                    {c.active ? "Ativo" : "Inativo"}
+                  </button>
+                </td>
+                <td className="px-5 py-3">
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => {
+                    if (confirm(`Excluir o cupom "${c.code}"?`)) deleteCoupon.mutate({ id: c.id }, {
+                      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListCouponsQueryKey() }),
+                    });
+                  }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                </td>
+              </tr>
+            ))}
+            {coupons?.length === 0 && (
+              <tr><td colSpan={6} className="px-5 py-10 text-center text-muted-foreground text-sm">Nenhum cupom criado.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <div className="flex h-full items-center justify-center py-20">
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
     </div>
   );
 }

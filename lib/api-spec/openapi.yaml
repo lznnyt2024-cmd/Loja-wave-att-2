@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Api
-  version: 0.1.0
+  version: 0.2.0
   description: API specification for the Wave Roleplay store
 servers:
   - url: /api
@@ -11,17 +11,21 @@ tags:
     description: Health operations
   - name: products
     description: Product catalog
+  - name: categories
+    description: Product categories
   - name: orders
     description: Orders and checkout
+  - name: coupons
+    description: Discount coupons
   - name: stats
     description: Store analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -35,12 +39,11 @@ paths:
       operationId: listProducts
       tags: [products]
       summary: List products
-      description: Lists store products. By default only active products are returned.
       parameters:
         - name: category
           in: query
           schema:
-            $ref: "#/components/schemas/ProductCategory"
+            type: string
         - name: includeInactive
           in: query
           schema:
@@ -110,7 +113,7 @@ paths:
               $ref: "#/components/schemas/ProductUpdate"
       responses:
         "200":
-          description: Updated product
+          description: Updated
           content:
             application/json:
               schema:
@@ -131,12 +134,184 @@ paths:
         "204":
           description: Deleted
 
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List categories
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Category list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /categories/{id}:
+    patch:
+      operationId: updateCategory
+      tags: [categories]
+      summary: Update a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete a category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /coupons:
+    get:
+      operationId: listCoupons
+      tags: [coupons]
+      summary: List coupons
+      responses:
+        "200":
+          description: Coupon list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Coupon"
+    post:
+      operationId: createCoupon
+      tags: [coupons]
+      summary: Create a coupon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CouponInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coupon"
+
+  /coupons/validate:
+    get:
+      operationId: validateCoupon
+      tags: [coupons]
+      summary: Validate a coupon code
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: priceCents
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouponValidation"
+
+  /coupons/{id}:
+    patch:
+      operationId: updateCoupon
+      tags: [coupons]
+      summary: Update a coupon
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CouponUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coupon"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteCoupon
+      tags: [coupons]
+      summary: Delete a coupon
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
   /orders:
     get:
       operationId: listOrders
       tags: [orders]
-      summary: List orders
-      description: Lists all orders, most recent first. Used by the admin dashboard.
+      summary: List orders (admin)
       responses:
         "200":
           description: Order list
@@ -149,7 +324,7 @@ paths:
     post:
       operationId: createOrder
       tags: [orders]
-      summary: Create an order and start checkout
+      summary: Create order and initiate checkout
       requestBody:
         required: true
         content:
@@ -158,20 +333,17 @@ paths:
               $ref: "#/components/schemas/OrderInput"
       responses:
         "201":
-          description: Created order with checkout URL
+          description: Created
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Order"
-        "404":
-          description: Product not found
 
   /orders/{id}:
     get:
       operationId: getOrder
       tags: [orders]
-      summary: Get an order
-      description: Returns the order, refreshing its payment status from AbacatePay if still pending.
+      summary: Get order and refresh payment status
       parameters:
         - name: id
           in: path
@@ -190,8 +362,7 @@ paths:
     patch:
       operationId: updateOrder
       tags: [orders]
-      summary: Update an order
-      description: Used by the admin dashboard to mark an order as delivered or cancelled.
+      summary: Update order status
       parameters:
         - name: id
           in: path
@@ -206,7 +377,7 @@ paths:
               $ref: "#/components/schemas/OrderUpdate"
       responses:
         "200":
-          description: Updated order
+          description: Updated
           content:
             application/json:
               schema:
@@ -218,11 +389,10 @@ paths:
     get:
       operationId: getStoreSummary
       tags: [stats]
-      summary: Store summary stats
-      description: Aggregate counts and revenue for the admin dashboard.
+      summary: Get store summary stats
       responses:
         "200":
-          description: Summary stats
+          description: Store summary
           content:
             application/json:
               schema:
@@ -232,19 +402,10 @@ components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
-
-    ProductCategory:
-      type: string
-      enum: [VEICULO, VIP, COIN, ITEM]
-
-    OrderStatus:
-      type: string
-      enum: [PENDING, PAID, CANCELLED, DELIVERED, EXPIRED]
 
     Product:
       type: object
@@ -257,12 +418,12 @@ components:
         description:
           type: string
         category:
-          $ref: "#/components/schemas/ProductCategory"
+          type: string
         priceCents:
           type: integer
-          description: Price in BRL cents
         imageUrl:
-          type: ["string", "null"]
+          type: string
+          nullable: true
         active:
           type: boolean
         createdAt:
@@ -279,12 +440,14 @@ components:
         description:
           type: string
         category:
-          $ref: "#/components/schemas/ProductCategory"
+          type: string
+          minLength: 1
         priceCents:
           type: integer
           minimum: 100
         imageUrl:
-          type: ["string", "null"]
+          type: string
+          nullable: true
         active:
           type: boolean
           default: true
@@ -298,18 +461,160 @@ components:
         description:
           type: string
         category:
-          $ref: "#/components/schemas/ProductCategory"
+          type: string
+          minLength: 1
         priceCents:
           type: integer
           minimum: 100
         imageUrl:
-          type: ["string", "null"]
+          type: string
+          nullable: true
         active:
           type: boolean
 
+    Category:
+      type: object
+      required: [id, name, slug, active, sortOrder, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        active:
+          type: boolean
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    CategoryInput:
+      type: object
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+        active:
+          type: boolean
+          default: true
+        sortOrder:
+          type: integer
+          default: 0
+
+    CategoryUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+        active:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    Coupon:
+      type: object
+      required: [id, code, discountType, discountValue, maxUses, currentUses, active, createdAt]
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        discountType:
+          type: string
+          enum: [PERCENT, FIXED]
+        discountValue:
+          type: integer
+        maxUses:
+          type: integer
+          description: "0 = unlimited"
+        currentUses:
+          type: integer
+        active:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CouponInput:
+      type: object
+      required: [code, discountType, discountValue]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        discountType:
+          type: string
+          enum: [PERCENT, FIXED]
+        discountValue:
+          type: integer
+          minimum: 1
+        maxUses:
+          type: integer
+          default: 0
+        active:
+          type: boolean
+          default: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    CouponUpdate:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+        discountType:
+          type: string
+          enum: [PERCENT, FIXED]
+        discountValue:
+          type: integer
+          minimum: 1
+        maxUses:
+          type: integer
+        active:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    CouponValidation:
+      type: object
+      required: [valid, discountCents, message]
+      properties:
+        valid:
+          type: boolean
+        discountCents:
+          type: integer
+        message:
+          type: string
+        coupon:
+          $ref: "#/components/schemas/Coupon"
+          nullable: true
+
+    OrderStatus:
+      type: string
+      enum: [PENDING, PAID, CANCELLED, DELIVERED, EXPIRED]
+
     Order:
       type: object
-      required: [id, productId, productName, priceCents, quantity, totalCents, customerName, customerContact, status, checkoutUrl, createdAt, updatedAt]
+      required: [id, productId, productName, priceCents, quantity, totalCents, customerName, status, discountCents, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -325,12 +630,28 @@ components:
           type: integer
         customerName:
           type: string
-        customerContact:
+        customerEmail:
           type: string
+          nullable: true
+        discordUsername:
+          type: string
+          nullable: true
+        cityId:
+          type: string
+          nullable: true
+        couponCode:
+          type: string
+          nullable: true
+        discountCents:
+          type: integer
         status:
           $ref: "#/components/schemas/OrderStatus"
         checkoutUrl:
-          type: ["string", "null"]
+          type: string
+          nullable: true
+        abacatePayBillingId:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -340,7 +661,7 @@ components:
 
     OrderInput:
       type: object
-      required: [productId, quantity, customerName, customerContact]
+      required: [productId, customerName, customerEmail, discordUsername, cityId]
       properties:
         productId:
           type: integer
@@ -351,9 +672,18 @@ components:
         customerName:
           type: string
           minLength: 1
-        customerContact:
+        customerEmail:
           type: string
           minLength: 1
+        discordUsername:
+          type: string
+          minLength: 1
+        cityId:
+          type: string
+          minLength: 1
+        couponCode:
+          type: string
+          nullable: true
 
     OrderUpdate:
       type: object
@@ -382,6 +712,6 @@ components:
             required: [category, count]
             properties:
               category:
-                $ref: "#/components/schemas/ProductCategory"
+                type: string
               count:
                 type: integer

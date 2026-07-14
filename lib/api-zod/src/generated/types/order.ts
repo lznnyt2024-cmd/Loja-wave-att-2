@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * API specification for the Wave Roleplay store
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import type { OrderStatus } from './orderStatus';
 
@@ -15,10 +15,14 @@ export interface Order {
   quantity: number;
   totalCents: number;
   customerName: string;
-  customerContact: string;
+  customerEmail?: string | null;
+  discordUsername?: string | null;
+  cityId?: string | null;
+  couponCode?: string | null;
+  discountCents: number;
   status: OrderStatus;
-  /** @nullable */
-  checkoutUrl: string | null;
+  checkoutUrl?: string | null;
+  abacatePayBillingId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

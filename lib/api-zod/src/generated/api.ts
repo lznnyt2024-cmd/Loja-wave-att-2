@@ -3,13 +3,12 @@
  * Do not edit manually.
  * Api
  * API specification for the Wave Roleplay store
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import * as zod from 'zod';
 
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -18,11 +17,10 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Lists store products. By default only active products are returned.
  * @summary List products
  */
 export const ListProductsQueryParams = zod.object({
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']).optional(),
+  "category": zod.coerce.string().optional(),
   "includeInactive": zod.coerce.boolean().optional()
 })
 
@@ -30,8 +28,8 @@ export const ListProductsResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string(),
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']),
-  "priceCents": zod.number().describe('Price in BRL cents'),
+  "category": zod.string(),
+  "priceCents": zod.number(),
   "imageUrl": zod.string().nullable(),
   "active": zod.boolean(),
   "createdAt": zod.coerce.date()
@@ -43,6 +41,7 @@ export const ListProductsResponse = zod.array(ListProductsResponseItem)
  * @summary Create a product
  */
 
+
 export const createProductBodyPriceCentsMin = 100;
 
 export const createProductBodyActiveDefault = true;
@@ -50,7 +49,7 @@ export const createProductBodyActiveDefault = true;
 export const CreateProductBody = zod.object({
   "name": zod.string().min(1),
   "description": zod.string(),
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']),
+  "category": zod.string().min(1),
   "priceCents": zod.number().min(createProductBodyPriceCentsMin),
   "imageUrl": zod.string().nullish(),
   "active": zod.boolean().default(createProductBodyActiveDefault)
@@ -60,8 +59,8 @@ export const CreateProductResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string(),
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']),
-  "priceCents": zod.number().describe('Price in BRL cents'),
+  "category": zod.string(),
+  "priceCents": zod.number(),
   "imageUrl": zod.string().nullable(),
   "active": zod.boolean(),
   "createdAt": zod.coerce.date()
@@ -79,8 +78,8 @@ export const GetProductResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string(),
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']),
-  "priceCents": zod.number().describe('Price in BRL cents'),
+  "category": zod.string(),
+  "priceCents": zod.number(),
   "imageUrl": zod.string().nullable(),
   "active": zod.boolean(),
   "createdAt": zod.coerce.date()
@@ -95,6 +94,7 @@ export const UpdateProductParams = zod.object({
 })
 
 
+
 export const updateProductBodyPriceCentsMin = 100;
 
 
@@ -102,7 +102,7 @@ export const updateProductBodyPriceCentsMin = 100;
 export const UpdateProductBody = zod.object({
   "name": zod.string().min(1).optional(),
   "description": zod.string().optional(),
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']).optional(),
+  "category": zod.string().min(1).optional(),
   "priceCents": zod.number().min(updateProductBodyPriceCentsMin).optional(),
   "imageUrl": zod.string().nullish(),
   "active": zod.boolean().optional()
@@ -112,8 +112,8 @@ export const UpdateProductResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string(),
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']),
-  "priceCents": zod.number().describe('Price in BRL cents'),
+  "category": zod.string(),
+  "priceCents": zod.number(),
   "imageUrl": zod.string().nullable(),
   "active": zod.boolean(),
   "createdAt": zod.coerce.date()
@@ -131,8 +131,204 @@ export const DeleteProductResponse = zod.void()
 
 
 /**
- * Lists all orders, most recent first. Used by the admin dashboard.
- * @summary List orders
+ * @summary List categories
+ */
+export const ListCategoriesQueryParams = zod.object({
+  "includeInactive": zod.coerce.boolean().optional()
+})
+
+export const ListCategoriesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "active": zod.boolean(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+export const ListCategoriesResponse = zod.array(ListCategoriesResponseItem)
+
+
+/**
+ * @summary Create a category
+ */
+
+
+export const createCategoryBodyActiveDefault = true;
+export const createCategoryBodySortOrderDefault = 0;
+
+export const CreateCategoryBody = zod.object({
+  "name": zod.string().min(1),
+  "slug": zod.string().min(1),
+  "active": zod.boolean().default(createCategoryBodyActiveDefault),
+  "sortOrder": zod.number().default(createCategoryBodySortOrderDefault)
+})
+
+export const CreateCategoryResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "active": zod.boolean(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update a category
+ */
+export const UpdateCategoryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+
+export const UpdateCategoryBody = zod.object({
+  "name": zod.string().min(1).optional(),
+  "slug": zod.string().min(1).optional(),
+  "active": zod.boolean().optional(),
+  "sortOrder": zod.number().optional()
+})
+
+export const UpdateCategoryResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "active": zod.boolean(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a category
+ */
+export const DeleteCategoryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteCategoryResponse = zod.void()
+
+
+/**
+ * @summary List coupons
+ */
+export const ListCouponsResponseItem = zod.object({
+  "id": zod.number(),
+  "code": zod.string(),
+  "discountType": zod.enum(['PERCENT', 'FIXED']),
+  "discountValue": zod.number(),
+  "maxUses": zod.number().describe('0 = unlimited'),
+  "currentUses": zod.number(),
+  "active": zod.boolean(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListCouponsResponse = zod.array(ListCouponsResponseItem)
+
+
+/**
+ * @summary Create a coupon
+ */
+
+
+export const createCouponBodyMaxUsesDefault = 0;
+export const createCouponBodyActiveDefault = true;
+
+export const CreateCouponBody = zod.object({
+  "code": zod.string().min(1),
+  "discountType": zod.enum(['PERCENT', 'FIXED']),
+  "discountValue": zod.number().min(1),
+  "maxUses": zod.number().default(createCouponBodyMaxUsesDefault),
+  "active": zod.boolean().default(createCouponBodyActiveDefault),
+  "expiresAt": zod.coerce.date().nullish()
+})
+
+export const CreateCouponResponse = zod.object({
+  "id": zod.number(),
+  "code": zod.string(),
+  "discountType": zod.enum(['PERCENT', 'FIXED']),
+  "discountValue": zod.number(),
+  "maxUses": zod.number().describe('0 = unlimited'),
+  "currentUses": zod.number(),
+  "active": zod.boolean(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Validate a coupon code
+ */
+export const ValidateCouponQueryParams = zod.object({
+  "code": zod.coerce.string(),
+  "priceCents": zod.coerce.number()
+})
+
+export const ValidateCouponResponse = zod.object({
+  "valid": zod.boolean(),
+  "discountCents": zod.number(),
+  "message": zod.string(),
+  "coupon": zod.object({
+  "id": zod.number(),
+  "code": zod.string(),
+  "discountType": zod.enum(['PERCENT', 'FIXED']),
+  "discountValue": zod.number(),
+  "maxUses": zod.number().describe('0 = unlimited'),
+  "currentUses": zod.number(),
+  "active": zod.boolean(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+}).nullish()
+})
+
+
+/**
+ * @summary Update a coupon
+ */
+export const UpdateCouponParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+
+export const UpdateCouponBody = zod.object({
+  "code": zod.string().min(1).optional(),
+  "discountType": zod.enum(['PERCENT', 'FIXED']).optional(),
+  "discountValue": zod.number().min(1).optional(),
+  "maxUses": zod.number().optional(),
+  "active": zod.boolean().optional(),
+  "expiresAt": zod.coerce.date().nullish()
+})
+
+export const UpdateCouponResponse = zod.object({
+  "id": zod.number(),
+  "code": zod.string(),
+  "discountType": zod.enum(['PERCENT', 'FIXED']),
+  "discountValue": zod.number(),
+  "maxUses": zod.number().describe('0 = unlimited'),
+  "currentUses": zod.number(),
+  "active": zod.boolean(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a coupon
+ */
+export const DeleteCouponParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteCouponResponse = zod.void()
+
+
+/**
+ * @summary List orders (admin)
  */
 export const ListOrdersResponseItem = zod.object({
   "id": zod.number(),
@@ -142,9 +338,14 @@ export const ListOrdersResponseItem = zod.object({
   "quantity": zod.number(),
   "totalCents": zod.number(),
   "customerName": zod.string(),
-  "customerContact": zod.string(),
+  "customerEmail": zod.string().nullish(),
+  "discordUsername": zod.string().nullish(),
+  "cityId": zod.string().nullish(),
+  "couponCode": zod.string().nullish(),
+  "discountCents": zod.number(),
   "status": zod.enum(['PENDING', 'PAID', 'CANCELLED', 'DELIVERED', 'EXPIRED']),
-  "checkoutUrl": zod.string().nullable(),
+  "checkoutUrl": zod.string().nullish(),
+  "abacatePayBillingId": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -152,9 +353,11 @@ export const ListOrdersResponse = zod.array(ListOrdersResponseItem)
 
 
 /**
- * @summary Create an order and start checkout
+ * @summary Create order and initiate checkout
  */
 export const createOrderBodyQuantityDefault = 1;
+
+
 
 
 
@@ -164,7 +367,10 @@ export const CreateOrderBody = zod.object({
   "productId": zod.number(),
   "quantity": zod.number().min(1).default(createOrderBodyQuantityDefault),
   "customerName": zod.string().min(1),
-  "customerContact": zod.string().min(1)
+  "customerEmail": zod.string().min(1),
+  "discordUsername": zod.string().min(1),
+  "cityId": zod.string().min(1),
+  "couponCode": zod.string().nullish()
 })
 
 export const CreateOrderResponse = zod.object({
@@ -175,17 +381,21 @@ export const CreateOrderResponse = zod.object({
   "quantity": zod.number(),
   "totalCents": zod.number(),
   "customerName": zod.string(),
-  "customerContact": zod.string(),
+  "customerEmail": zod.string().nullish(),
+  "discordUsername": zod.string().nullish(),
+  "cityId": zod.string().nullish(),
+  "couponCode": zod.string().nullish(),
+  "discountCents": zod.number(),
   "status": zod.enum(['PENDING', 'PAID', 'CANCELLED', 'DELIVERED', 'EXPIRED']),
-  "checkoutUrl": zod.string().nullable(),
+  "checkoutUrl": zod.string().nullish(),
+  "abacatePayBillingId": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
 
 
 /**
- * Returns the order, refreshing its payment status from AbacatePay if still pending.
- * @summary Get an order
+ * @summary Get order and refresh payment status
  */
 export const GetOrderParams = zod.object({
   "id": zod.coerce.number()
@@ -199,17 +409,21 @@ export const GetOrderResponse = zod.object({
   "quantity": zod.number(),
   "totalCents": zod.number(),
   "customerName": zod.string(),
-  "customerContact": zod.string(),
+  "customerEmail": zod.string().nullish(),
+  "discordUsername": zod.string().nullish(),
+  "cityId": zod.string().nullish(),
+  "couponCode": zod.string().nullish(),
+  "discountCents": zod.number(),
   "status": zod.enum(['PENDING', 'PAID', 'CANCELLED', 'DELIVERED', 'EXPIRED']),
-  "checkoutUrl": zod.string().nullable(),
+  "checkoutUrl": zod.string().nullish(),
+  "abacatePayBillingId": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
 
 
 /**
- * Used by the admin dashboard to mark an order as delivered or cancelled.
- * @summary Update an order
+ * @summary Update order status
  */
 export const UpdateOrderParams = zod.object({
   "id": zod.coerce.number()
@@ -227,17 +441,21 @@ export const UpdateOrderResponse = zod.object({
   "quantity": zod.number(),
   "totalCents": zod.number(),
   "customerName": zod.string(),
-  "customerContact": zod.string(),
+  "customerEmail": zod.string().nullish(),
+  "discordUsername": zod.string().nullish(),
+  "cityId": zod.string().nullish(),
+  "couponCode": zod.string().nullish(),
+  "discountCents": zod.number(),
   "status": zod.enum(['PENDING', 'PAID', 'CANCELLED', 'DELIVERED', 'EXPIRED']),
-  "checkoutUrl": zod.string().nullable(),
+  "checkoutUrl": zod.string().nullish(),
+  "abacatePayBillingId": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
 
 
 /**
- * Aggregate counts and revenue for the admin dashboard.
- * @summary Store summary stats
+ * @summary Get store summary stats
  */
 export const GetStoreSummaryResponse = zod.object({
   "productsCount": zod.number(),
@@ -246,7 +464,7 @@ export const GetStoreSummaryResponse = zod.object({
   "pendingOrdersCount": zod.number(),
   "revenuePaidCents": zod.number(),
   "ordersByCategory": zod.array(zod.object({
-  "category": zod.enum(['VEICULO', 'VIP', 'COIN', 'ITEM']),
+  "category": zod.string(),
   "count": zod.number()
 }))
 })

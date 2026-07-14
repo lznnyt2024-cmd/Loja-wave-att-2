@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, desc } from "drizzle-orm";
-import { db, ordersTable, productsTable } from "@workspace/db";
+import { eq, desc, sql } from "drizzle-orm";
+import { db, ordersTable, productsTable, couponsTable } from "@workspace/db";
 import { createBilling, getBillingStatus } from "../lib/abacatepay";
 import {
   CreateOrderBody,
@@ -17,7 +17,6 @@ router.get("/orders", async (_req, res) => {
     .select()
     .from(ordersTable)
     .orderBy(desc(ordersTable.createdAt));
-
   res.json(rows);
 });
 
@@ -29,7 +28,7 @@ router.post("/orders", async (req, res) => {
     return;
   }
 
-  const { productId, quantity, customerName, customerContact } = body.data;
+  const { productId, quantity = 1, customerName, customerEmail, discordUsername, cityId, couponCode } = body.data;
 
   const [product] = await db
     .select()
@@ -41,9 +40,35 @@ router.post("/orders", async (req, res) => {
     return;
   }
 
-  const totalCents = product.priceCents * quantity;
+  // Validate coupon if provided
+  let discountCents = 0;
+  let validatedCouponCode: string | null = null;
 
-  // Create the order first (without checkout URL)
+  if (couponCode) {
+    const [coupon] = await db
+      .select()
+      .from(couponsTable)
+      .where(eq(couponsTable.code, couponCode.toUpperCase()));
+
+    if (
+      coupon &&
+      coupon.active &&
+      (!coupon.expiresAt || coupon.expiresAt > new Date()) &&
+      (coupon.maxUses === 0 || coupon.currentUses < coupon.maxUses)
+    ) {
+      const subtotal = product.priceCents * quantity;
+      if (coupon.discountType === "PERCENT") {
+        discountCents = Math.round((subtotal * coupon.discountValue) / 100);
+      } else {
+        discountCents = Math.min(coupon.discountValue, subtotal);
+      }
+      validatedCouponCode = coupon.code;
+    }
+  }
+
+  const subtotalCents = product.priceCents * quantity;
+  const totalCents = Math.max(0, subtotalCents - discountCents);
+
   const [order] = await db
     .insert(ordersTable)
     .values({
@@ -53,43 +78,49 @@ router.post("/orders", async (req, res) => {
       quantity,
       totalCents,
       customerName,
-      customerContact,
+      customerEmail,
+      discordUsername,
+      cityId,
+      couponCode: validatedCouponCode,
+      discountCents,
       status: "PENDING",
     })
     .returning();
 
-  // Try to create AbacatePay billing
+  // Increment coupon usage
+  if (validatedCouponCode) {
+    await db
+      .update(couponsTable)
+      .set({ currentUses: sql`current_uses + 1` })
+      .where(eq(couponsTable.code, validatedCouponCode));
+  }
+
+  // Try AbacatePay checkout
   try {
     const host = req.headers.host ?? "localhost";
-    const protocol = req.headers["x-forwarded-proto"] ?? req.protocol ?? "https";
+    const protocol = (req.headers["x-forwarded-proto"] as string) ?? req.protocol ?? "https";
     const baseUrl = `${protocol}://${host}`;
 
     const billing = await createBilling({
-      products: [
-        {
-          externalId: String(order.id),
-          name: product.name,
-          description: product.description,
-          quantity,
-          price: product.priceCents,
-        },
-      ],
+      products: [{
+        externalId: String(order.id),
+        name: product.name,
+        description: product.description,
+        quantity,
+        price: totalCents,
+      }],
       returnUrl: `${baseUrl}/order/${order.id}`,
       completionUrl: `${baseUrl}/order/${order.id}`,
     });
 
     const [updated] = await db
       .update(ordersTable)
-      .set({
-        checkoutUrl: billing.url,
-        abacatePayBillingId: billing.id,
-      })
+      .set({ checkoutUrl: billing.url, abacatePayBillingId: billing.id })
       .where(eq(ordersTable.id, order.id))
       .returning();
 
     res.status(201).json(updated);
   } catch {
-    // Return order even without checkout URL (payment config may be missing)
     res.status(201).json(order);
   }
 });
@@ -112,31 +143,23 @@ router.get("/orders/:id", async (req, res) => {
     return;
   }
 
-  // Refresh payment status from AbacatePay if pending
   if (order.status === "PENDING" && order.abacatePayBillingId) {
     try {
       const billing = await getBillingStatus(order.abacatePayBillingId);
       if (billing && billing.status !== "PENDING") {
         const newStatus =
-          billing.status === "PAID"
-            ? "PAID"
-            : billing.status === "EXPIRED"
-              ? "EXPIRED"
-              : billing.status === "CANCELLED"
-                ? "CANCELLED"
-                : order.status;
+          billing.status === "PAID" ? "PAID" :
+          billing.status === "EXPIRED" ? "EXPIRED" :
+          billing.status === "CANCELLED" ? "CANCELLED" : order.status;
 
         const [updated] = await db
           .update(ordersTable)
           .set({ status: newStatus })
           .where(eq(ordersTable.id, order.id))
           .returning();
-
         order = updated;
       }
-    } catch {
-      // Ignore status refresh errors — return order as-is
-    }
+    } catch { /* ignore */ }
   }
 
   res.json(order);

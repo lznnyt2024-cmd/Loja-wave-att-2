@@ -3,21 +3,139 @@
  * Do not edit manually.
  * Api
  * API specification for the Wave Roleplay store
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 export interface HealthStatus {
   status: string;
 }
 
-export type ProductCategory = typeof ProductCategory[keyof typeof ProductCategory];
+export interface Product {
+  id: number;
+  name: string;
+  description: string;
+  category: string;
+  priceCents: number;
+  imageUrl: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface ProductInput {
+  /** @minLength 1 */
+  name: string;
+  description: string;
+  /** @minLength 1 */
+  category: string;
+  /** @minimum 100 */
+  priceCents: number;
+  imageUrl?: string | null;
+  active?: boolean;
+}
+
+export interface ProductUpdate {
+  /** @minLength 1 */
+  name?: string;
+  description?: string;
+  /** @minLength 1 */
+  category?: string;
+  /** @minimum 100 */
+  priceCents?: number;
+  imageUrl?: string | null;
+  active?: boolean;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface CategoryInput {
+  /** @minLength 1 */
+  name: string;
+  /** @minLength 1 */
+  slug: string;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface CategoryUpdate {
+  /** @minLength 1 */
+  name?: string;
+  /** @minLength 1 */
+  slug?: string;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export type CouponDiscountType = typeof CouponDiscountType[keyof typeof CouponDiscountType];
 
 
-export const ProductCategory = {
-  VEICULO: 'VEICULO',
-  VIP: 'VIP',
-  COIN: 'COIN',
-  ITEM: 'ITEM',
+export const CouponDiscountType = {
+  PERCENT: 'PERCENT',
+  FIXED: 'FIXED',
 } as const;
+
+export interface Coupon {
+  id: number;
+  code: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  /** 0 = unlimited */
+  maxUses: number;
+  currentUses: number;
+  active: boolean;
+  expiresAt?: string | null;
+  createdAt: string;
+}
+
+export type CouponInputDiscountType = typeof CouponInputDiscountType[keyof typeof CouponInputDiscountType];
+
+
+export const CouponInputDiscountType = {
+  PERCENT: 'PERCENT',
+  FIXED: 'FIXED',
+} as const;
+
+export interface CouponInput {
+  /** @minLength 1 */
+  code: string;
+  discountType: CouponInputDiscountType;
+  /** @minimum 1 */
+  discountValue: number;
+  maxUses?: number;
+  active?: boolean;
+  expiresAt?: string | null;
+}
+
+export type CouponUpdateDiscountType = typeof CouponUpdateDiscountType[keyof typeof CouponUpdateDiscountType];
+
+
+export const CouponUpdateDiscountType = {
+  PERCENT: 'PERCENT',
+  FIXED: 'FIXED',
+} as const;
+
+export interface CouponUpdate {
+  /** @minLength 1 */
+  code?: string;
+  discountType?: CouponUpdateDiscountType;
+  /** @minimum 1 */
+  discountValue?: number;
+  maxUses?: number;
+  active?: boolean;
+  expiresAt?: string | null;
+}
+
+export interface CouponValidation {
+  valid: boolean;
+  discountCents: number;
+  message: string;
+  coupon?: Coupon | null;
+}
 
 export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];
 
@@ -30,43 +148,6 @@ export const OrderStatus = {
   EXPIRED: 'EXPIRED',
 } as const;
 
-export interface Product {
-  id: number;
-  name: string;
-  description: string;
-  category: ProductCategory;
-  /** Price in BRL cents */
-  priceCents: number;
-  /** @nullable */
-  imageUrl: string | null;
-  active: boolean;
-  createdAt: string;
-}
-
-export interface ProductInput {
-  /** @minLength 1 */
-  name: string;
-  description: string;
-  category: ProductCategory;
-  /** @minimum 100 */
-  priceCents: number;
-  /** @nullable */
-  imageUrl?: string | null;
-  active?: boolean;
-}
-
-export interface ProductUpdate {
-  /** @minLength 1 */
-  name?: string;
-  description?: string;
-  category?: ProductCategory;
-  /** @minimum 100 */
-  priceCents?: number;
-  /** @nullable */
-  imageUrl?: string | null;
-  active?: boolean;
-}
-
 export interface Order {
   id: number;
   productId: number;
@@ -75,10 +156,14 @@ export interface Order {
   quantity: number;
   totalCents: number;
   customerName: string;
-  customerContact: string;
+  customerEmail?: string | null;
+  discordUsername?: string | null;
+  cityId?: string | null;
+  couponCode?: string | null;
+  discountCents: number;
   status: OrderStatus;
-  /** @nullable */
-  checkoutUrl: string | null;
+  checkoutUrl?: string | null;
+  abacatePayBillingId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -86,11 +171,16 @@ export interface Order {
 export interface OrderInput {
   productId: number;
   /** @minimum 1 */
-  quantity: number;
+  quantity?: number;
   /** @minLength 1 */
   customerName: string;
   /** @minLength 1 */
-  customerContact: string;
+  customerEmail: string;
+  /** @minLength 1 */
+  discordUsername: string;
+  /** @minLength 1 */
+  cityId: string;
+  couponCode?: string | null;
 }
 
 export interface OrderUpdate {
@@ -98,7 +188,7 @@ export interface OrderUpdate {
 }
 
 export type StoreSummaryOrdersByCategoryItem = {
-  category: ProductCategory;
+  category: string;
   count: number;
 };
 
@@ -112,7 +202,16 @@ export interface StoreSummary {
 }
 
 export type ListProductsParams = {
-category?: ProductCategory;
+category?: string;
 includeInactive?: boolean;
+};
+
+export type ListCategoriesParams = {
+includeInactive?: boolean;
+};
+
+export type ValidateCouponParams = {
+code: string;
+priceCents: number;
 };
 

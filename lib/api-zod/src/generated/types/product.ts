@@ -3,18 +3,15 @@
  * Do not edit manually.
  * Api
  * API specification for the Wave Roleplay store
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
-import type { ProductCategory } from './productCategory';
 
 export interface Product {
   id: number;
   name: string;
   description: string;
-  category: ProductCategory;
-  /** Price in BRL cents */
+  category: string;
   priceCents: number;
-  /** @nullable */
   imageUrl: string | null;
   active: boolean;
   createdAt: Date;

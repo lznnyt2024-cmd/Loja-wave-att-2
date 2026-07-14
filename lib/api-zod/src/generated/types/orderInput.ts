@@ -3,15 +3,20 @@
  * Do not edit manually.
  * Api
  * API specification for the Wave Roleplay store
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export interface OrderInput {
   productId: number;
   /** @minimum 1 */
-  quantity: number;
+  quantity?: number;
   /** @minLength 1 */
   customerName: string;
   /** @minLength 1 */
-  customerContact: string;
+  customerEmail: string;
+  /** @minLength 1 */
+  discordUsername: string;
+  /** @minLength 1 */
+  cityId: string;
+  couponCode?: string | null;
 }

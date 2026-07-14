@@ -3,18 +3,29 @@
  * Do not edit manually.
  * Api
  * API specification for the Wave Roleplay store
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
+export * from './category';
+export * from './categoryInput';
+export * from './categoryUpdate';
+export * from './coupon';
+export * from './couponDiscountType';
+export * from './couponInput';
+export * from './couponInputDiscountType';
+export * from './couponUpdate';
+export * from './couponUpdateDiscountType';
+export * from './couponValidation';
 export * from './healthStatus';
+export * from './listCategoriesParams';
 export * from './listProductsParams';
 export * from './order';
 export * from './orderInput';
 export * from './orderStatus';
 export * from './orderUpdate';
 export * from './product';
-export * from './productCategory';
 export * from './productInput';
 export * from './productUpdate';
 export * from './storeSummary';
 export * from './storeSummaryOrdersByCategoryItem';
+export * from './validateCouponParams';
